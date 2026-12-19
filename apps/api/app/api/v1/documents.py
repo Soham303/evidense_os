@@ -226,6 +226,7 @@ async def upload_document(
         user_id=current_user.id, workspace_id=ws.id, resource_id=str(doc.id),
         details={"filename": orig_name, "size": len(content), "status": doc.status.value},
     )
+    await db.refresh(doc)
     return _serialize_doc(doc)
 
 
@@ -259,6 +260,8 @@ async def update_document(
         doc.category = payload.category.strip()
     if payload.tags is not None:
         doc.tags = payload.tags
+    await db.flush()
+    await db.refresh(doc)
     return _serialize_doc(doc)
 
 
@@ -312,6 +315,7 @@ async def reprocess_document(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
     await require_workspace_member(db, doc.workspace_id, current_user, WorkspaceRole.EDITOR)
     await process_document(db, doc)
+    await db.refresh(doc)
     return _serialize_doc(doc)
 
 

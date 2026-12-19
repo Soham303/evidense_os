@@ -171,7 +171,7 @@ class LocalExtractiveLLMProvider(LLMProvider):
             }
 
         q_tokens = set(tokenize(question))
-        scored_sentences: list[tuple[float, int, str, str]] = []
+        scored_sentences: list[tuple[float, int, int, str, str]] = []
 
         for idx, chunk in enumerate(evidence_chunks, start=1):
             content = chunk.get("content", "").strip()
@@ -184,7 +184,7 @@ class LocalExtractiveLLMProvider(LLMProvider):
                 s_tokens = set(tokenize(sent))
                 overlap = len(q_tokens & s_tokens)
                 score = (overlap / max(len(q_tokens), 1)) * 0.7 + float(chunk.get("score", 0.0)) * 0.3
-                scored_sentences.append((score, idx, doc_title, sent))
+                scored_sentences.append((score, overlap, idx, doc_title, sent))
 
         if not scored_sentences:
             return {
@@ -196,10 +196,10 @@ class LocalExtractiveLLMProvider(LLMProvider):
                 "model": self.name,
             }
 
-        scored_sentences.sort(key=lambda item: item[0], reverse=True)
-        top_score = scored_sentences[0][0]
+        scored_sentences.sort(key=lambda item: (item[1] > 0, item[0]), reverse=True)
+        top_score, top_overlap = scored_sentences[0][0], scored_sentences[0][1]
 
-        if top_score < 0.06 and q_tokens:
+        if q_tokens and (top_overlap == 0 or top_score < 0.08):
             return {
                 "answer": (
                     "I could not find sufficient supporting evidence in the current workspace documents "
@@ -211,7 +211,7 @@ class LocalExtractiveLLMProvider(LLMProvider):
 
         selected: list[tuple[int, str, str]] = []
         seen_text: set[str] = set()
-        for _score, idx, doc_title, sent in scored_sentences:
+        for _score, _overlap, idx, doc_title, sent in scored_sentences:
             norm = sent.lower()[:80]
             if norm in seen_text:
                 continue

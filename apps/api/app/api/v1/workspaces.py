@@ -158,6 +158,7 @@ async def update_workspace(
     if payload.default_chunking_strategy is not None:
         ws.default_chunking_strategy = payload.default_chunking_strategy
     await log_audit_event(db, action="workspace.update", resource_type="workspace", user_id=current_user.id, workspace_id=ws.id, resource_id=str(ws.id))
+    await db.refresh(ws)
     return _serialize_workspace(ws, member.role.value)
 
 

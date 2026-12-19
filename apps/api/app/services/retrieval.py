@@ -104,12 +104,19 @@ async def hybrid_search(
     query_tokens = tokenize(query)
     corpus_tokens = [tokenize(c.content) for c, _ in rows]
 
-    # BM25 keyword scores
+    # BM25 keyword scores (using positive-IDF floor so small 1-2 chunk corpora still score exact matches)
     bm25_raw: list[float] = [0.0] * len(rows)
     if mode in ("keyword", "hybrid") and query_tokens:
         safe_corpus = [toks if toks else ["__empty__"] for toks in corpus_tokens]
         bm25 = BM25Okapi(safe_corpus)
-        bm25_raw = [float(s) for s in bm25.get_scores(query_tokens)]
+        raw_scores = [float(s) for s in bm25.get_scores(query_tokens)]
+        if max(raw_scores, default=0.0) <= 0.0:
+            q_set = set(query_tokens)
+            raw_scores = [
+                sum(1.0 for t in toks if t in q_set) / max(len(toks), 1)
+                for toks in corpus_tokens
+            ]
+        bm25_raw = raw_scores
     bm25_norm = _normalize_scores(bm25_raw)
 
     # Vector semantic scores
