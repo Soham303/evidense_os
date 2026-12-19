@@ -1,0 +1,4 @@
+# Optional local neural ML dependencies (large download, includes PyTorch)
+-r requirements.txt
+sentence-transformers==3.3.1
+scikit-learn==1.6.0
